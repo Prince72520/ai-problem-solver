@@ -131,3 +131,44 @@ def run_code(req: RunRequest):
     if len(req.code) > 20000:
         raise HTTPException(status_code=400, detail="Code bahut lamba hai (max 20000 characters)")
     return run_python(req.code)
+
+
+import contextvars
+import json
+import queue
+import threading
+
+from fastapi.responses import StreamingResponse
+from pipeline import PROGRESS
+
+
+@app.post("/solve_stream")
+def solve_stream(problem: Problem):
+    q = queue.Queue()
+    ctx = contextvars.copy_context()
+
+    def worker():
+        PROGRESS.set(q.put)
+        try:
+            result = run_pipeline(problem.text, problem.image)
+            result["id"] = save_history(problem.text, result)
+            q.put({"type": "done", "result": result})
+        except Exception as e:
+            print(f"[ERROR] {type(e).__name__}: {str(e)[:500]}", flush=True)
+            q.put({"type": "error", "message": f"{type(e).__name__}: {str(e)[:300]}"})
+        q.put(None)
+
+    threading.Thread(target=ctx.run, args=(worker,), daemon=True).start()
+
+    def gen():
+        while True:
+            item = q.get()
+            if item is None:
+                break
+            yield "data: " + json.dumps(item, ensure_ascii=False) + "\n\n"
+
+    return StreamingResponse(
+        gen(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

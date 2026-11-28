@@ -30,7 +30,7 @@ def create_with_retry(**kwargs):
     for model in models:
         for wait in (0, 10):
             if wait:
-                print(f"[pipeline] {model} busy, {wait}s baad dobara try...", flush=True)
+                print(f"[pipeline] {model} busy, {wait}s baad dobara try...", flush=True); emit({"type": "note", "text": f"Gemini busy hai, {wait}s baad dobara try ho raha hai..."})
                 time.sleep(wait)
             try:
                 return client.chat.completions.create(model=model, **kwargs)
@@ -63,11 +63,25 @@ def ask_json(system: str, user: str) -> dict:
     raise ValueError(f"Model did not return valid JSON: {last}")
 
 
+import contextvars
+
+PROGRESS = contextvars.ContextVar("PROGRESS", default=None)
+
+
+def emit(event: dict):
+    cb = PROGRESS.get()
+    if cb:
+        cb(event)
+
+
 def stage(name: str, fn, *args):
     t = time.time()
     print(f"[pipeline] {name} ...", flush=True)
+    emit({"type": "stage", "name": name, "status": "start"})
     out = fn(*args)
-    print(f"[pipeline] {name} done in {time.time() - t:.1f}s", flush=True)
+    secs = round(time.time() - t, 1)
+    print(f"[pipeline] {name} done in {secs}s", flush=True)
+    emit({"type": "stage", "name": name, "status": "done", "seconds": secs, "data": out})
     return out
 
 
@@ -145,6 +159,7 @@ def run_pipeline_text(problem: str) -> dict:
     analysis = stage("1/4 analyze", analyze, problem)
     spec_name, spec_rules = specialist_for(analysis)
     print(f"[pipeline] routed to: {spec_name}", flush=True)
+    emit({"type": "specialist", "name": spec_name})
     problem = f"[You are the {spec_name}. {spec_rules}]\n\n" + problem
     rca = stage("2/4 root cause", find_root_cause, problem, analysis)
     sols = stage("3/4 solutions", generate_solutions, problem, analysis, rca)

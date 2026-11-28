@@ -14,6 +14,16 @@ function stepRisk(text) {
   return 'safe'
 }
 
+const STAGE_LABEL = {
+  '0/4 measure website': 'Website measure ho rahi hai',
+  '0/4 web search': 'Web search',
+  '0/4 screenshot': 'Screenshot padha ja raha hai',
+  '1/4 analyze': 'Problem samjhi ja rahi hai',
+  '2/4 root cause': 'Root causes dhundhe ja rahe hain',
+  '3/4 solutions': 'Solutions ban rahe hain',
+  '4/4 decision': 'Best plan ban raha hai',
+}
+
 const VERDICT = {
   verified: ['Verified: fix kaam kiya', '#166534'],
   partial: ['Thoda sudhar hua', '#92400e'],
@@ -46,6 +56,7 @@ export default function App() {
   const [approvals, setApprovals] = useState({})
   const [showHistory, setShowHistory] = useState(false)
   const [history, setHistory] = useState([])
+  const [progress, setProgress] = useState([])
   const [code, setCode] = useState('')
   const [codeOut, setCodeOut] = useState(null)
   const [running, setRunning] = useState(false)
@@ -166,6 +177,72 @@ export default function App() {
     }
   }
 
+  async function solveStream() {
+    if (!text.trim() && !image) return
+    setLoading(true)
+    setError('')
+    setResult({})
+    setVerify(null)
+    setOverride(null)
+    setFailed([])
+    setExhausted(false)
+    setApprovals({})
+    setCodeOut(null)
+    setCodeOk(false)
+    setProgress([])
+    const KEYS = {
+      '0/4 measure website': 'measurement',
+      '1/4 analyze': 'analysis',
+      '2/4 root cause': 'root_causes',
+      '3/4 solutions': 'solutions',
+      '4/4 decision': 'decision',
+    }
+    function handle(ev) {
+      if (ev.type === 'stage' && ev.status === 'start') {
+        setProgress((p) => [...p.filter((x) => x.name !== ev.name), { name: ev.name, status: 'running' }])
+      } else if (ev.type === 'stage' && ev.status === 'done') {
+        setProgress((p) => p.map((x) => (x.name === ev.name ? { ...x, status: 'done', seconds: ev.seconds } : x)))
+        if (KEYS[ev.name]) setResult((r) => ({ ...r, [KEYS[ev.name]]: ev.data }))
+        if (ev.name === '0/4 web search' && Array.isArray(ev.data)) {
+          setResult((r) => ({ ...r, sources: ev.data.map((x) => ({ title: x.title, url: x.url })) }))
+        }
+      } else if (ev.type === 'specialist') {
+        setResult((r) => ({ ...r, specialist: ev.name }))
+      } else if (ev.type === 'note') {
+        setProgress((p) => [...p, { name: ev.text, status: 'note' }])
+      } else if (ev.type === 'done') {
+        setResult(ev.result)
+      } else if (ev.type === 'error') {
+        setError(ev.message)
+      }
+    }
+    try {
+      const res = await fetch(`${API}/solve_stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, image: image || null }),
+      })
+      if (!res.ok || !res.body) throw new Error('Stream shuru nahi hua')
+      const reader = res.body.getReader()
+      const dec = new TextDecoder()
+      let buf = ''
+      while (true) {
+        const { value, done } = await reader.read()
+        if (done) break
+        buf += dec.decode(value, { stream: true })
+        const parts = buf.split('\n\n')
+        buf = parts.pop()
+        for (const part of parts) {
+          if (part.startsWith('data: ')) handle(JSON.parse(part.slice(6)))
+        }
+      }
+    } catch (e) {
+      setError(String(e.message || e))
+    } finally {
+      setLoading(false)
+    }
+  }
+
   async function solve() {
     if (!text.trim() && !image) return
     setLoading(true)
@@ -223,7 +300,7 @@ export default function App() {
         {image && <img src={image} alt='preview' />}
       </div>
       <VoiceButton onText={(t) => setText((prev) => (prev ? prev + ' ' : '') + t)} />
-      <button onClick={solve} disabled={loading}>
+      <button onClick={solveStream} disabled={loading}>
         {loading ? 'AI soch raha hai... (20-40 sec)' : 'Solve karo'}
       </button>
 
@@ -248,6 +325,17 @@ export default function App() {
       )}
 
       {error && <div className="error">{error}</div>}
+
+      {progress.length > 0 && (
+        <Card title="Live Progress">
+          {progress.map((p, i) => (
+            <p key={i} className="muted">
+              {p.status === 'done' ? '[OK]' : p.status === 'running' ? '[...]' : '[i]'} {STAGE_LABEL[p.name] || p.name}
+              {p.seconds ? ' (' + p.seconds + 's)' : ''}
+            </p>
+          ))}
+        </Card>
+      )}
 
       {m && (
         <Card title="0. Live Measurement (AI ne khud check kiya)">
