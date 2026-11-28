@@ -16,6 +16,7 @@ app.add_middleware(
 
 class Problem(BaseModel):
     text: str
+    image: str | None = None
 
 
 @app.get("/health")
@@ -26,6 +27,8 @@ def health():
 @app.post("/solve")
 def solve(problem: Problem):
     try:
-        return run_pipeline(problem.text)
+        return run_pipeline(problem.text, problem.image)
     except Exception as e:
+        print(f"[ERROR] {type(e).__name__}: {str(e)[:500]}", flush=True)
         raise HTTPException(status_code=502, detail=f"Pipeline failed: {e}")
+

@@ -22,3 +22,5 @@ button:disabled { background: #2a3340; cursor: wait; }
 .voice .rec { background: #dc2626; }
 .voice select { padding: 10px; border-radius: 8px; background: #171d26; color: inherit; border: 1px solid #2a3340; }
 .voice-msg { margin-left: 10px; color: #ffb4b4; }
+.upload { margin-top: 10px; color: #8b95a5; }
+.upload img { display: block; max-width: 260px; margin-top: 8px; border-radius: 8px; border: 1px solid #2a3340; }

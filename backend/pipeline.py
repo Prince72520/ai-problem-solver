@@ -19,16 +19,24 @@ LANG_RULE = "Reply in the same language/style as the user's problem (Hinglish st
 
 
 def ask_json(system: str, user: str) -> dict:
-    resp = client.chat.completions.create(
-        model=MODEL,
-        messages=[
-            {"role": "system", "content": system + "\n" + LANG_RULE + "\nReturn ONLY valid JSON. No markdown, no commentary."},
-            {"role": "user", "content": user},
-        ],
-    )
-    text = resp.choices[0].message.content.strip()
-    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text).strip()
-    return json.loads(text)
+    last = None
+    for attempt in range(2):
+        resp = client.chat.completions.create(
+            model=MODEL,
+            messages=[
+                {"role": "system", "content": system + "\n" + LANG_RULE + "\nReturn ONLY valid JSON. No markdown, no commentary."},
+                {"role": "user", "content": user},
+            ],
+        )
+        text = (resp.choices[0].message.content or "").strip()
+        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text).strip()
+        m = re.search(r"\{.*\}", text, re.S)
+        try:
+            return json.loads(m.group(0) if m else text)
+        except Exception as e:
+            last = e
+            print(f"[pipeline] JSON parse failed (attempt {attempt + 1}): {e} | raw: {text[:200]!r}", flush=True)
+    raise ValueError(f"Model did not return valid JSON: {last}")
 
 
 def stage(name: str, fn, *args):
@@ -78,9 +86,36 @@ def decide(problem: str, analysis: dict, rca: dict, sols: dict) -> dict:
     )
 
 
-def run_pipeline(problem: str) -> dict:
+def run_pipeline_text(problem: str) -> dict:
     analysis = stage("1/4 analyze", analyze, problem)
     rca = stage("2/4 root cause", find_root_cause, problem, analysis)
     sols = stage("3/4 solutions", generate_solutions, problem, analysis, rca)
     decision = stage("4/4 decision", decide, problem, analysis, rca, sols)
     return {"analysis": analysis, "root_causes": rca, "solutions": sols, "decision": decision}
+
+
+
+def describe_image(data_url: str, problem: str) -> str:
+    resp = client.chat.completions.create(
+        model=MODEL,
+        messages=[
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "This is a screenshot a user shared about a problem. Extract every error message, code, URL, status and visible detail exactly as shown, then say in 2 lines what seems wrong. User note: " + problem,
+                    },
+                    {"type": "image_url", "image_url": {"url": data_url}},
+                ],
+            }
+        ],
+    )
+    return resp.choices[0].message.content.strip()
+
+
+def run_pipeline(problem: str, image: str | None = None) -> dict:
+    if image:
+        info = stage("0/4 screenshot", describe_image, image, problem)
+        problem = (problem + "\n\n[Screenshot se nikli jaankari]\n" + info).strip()
+    return run_pipeline_text(problem)

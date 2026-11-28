@@ -17,9 +17,21 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
+  const [image, setImage] = useState('')
+
+  function pick(file) {
+    if (!file) return
+    if (file.size > 4000000) {
+      setError('Image 4MB se choti rakho')
+      return
+    }
+    const r = new FileReader()
+    r.onload = () => setImage(r.result)
+    r.readAsDataURL(file)
+  }
 
   async function solve() {
-    if (!text.trim()) return
+    if (!text.trim() && !image) return
     setLoading(true)
     setError('')
     setResult(null)
@@ -27,7 +39,7 @@ export default function App() {
       const res = await fetch(`${API}/solve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({ text, image: image || null }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.detail || 'Request failed')
@@ -56,6 +68,10 @@ export default function App() {
         placeholder="Jaise: Meri website suddenly slow ho gayi hai..."
         rows={4}
       />
+      <div className='upload'>
+        <label>Screenshot daalo (optional) <input type='file' accept='image/*' onChange={(e) => pick(e.target.files[0])} /></label>
+        {image && <img src={image} alt='preview' />}
+      </div>
       <VoiceButton onText={(t) => setText((prev) => (prev ? prev + ' ' : '') + t)} />
       <button onClick={solve} disabled={loading}>
         {loading ? 'AI soch raha hai... (20-40 sec)' : 'Solve karo'}
@@ -124,4 +140,5 @@ export default function App() {
     </div>
   )
 }
+
 
