@@ -46,6 +46,10 @@ export default function App() {
   const [approvals, setApprovals] = useState({})
   const [showHistory, setShowHistory] = useState(false)
   const [history, setHistory] = useState([])
+  const [code, setCode] = useState('')
+  const [codeOut, setCodeOut] = useState(null)
+  const [running, setRunning] = useState(false)
+  const [codeOk, setCodeOk] = useState(false)
 
   function pick(file) {
     if (!file) return
@@ -91,6 +95,25 @@ export default function App() {
     }
   }
 
+  async function runSandbox() {
+    setRunning(true)
+    setCodeOut(null)
+    try {
+      const res = await fetch(`${API}/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.detail || 'Run nahi hua')
+      setCodeOut(data)
+    } catch (e) {
+      setError(String(e.message || e))
+    } finally {
+      setRunning(false)
+    }
+  }
+
   async function loadHistory() {
     try {
       const res = await fetch(`${API}/history`)
@@ -115,6 +138,8 @@ export default function App() {
       setFailed([])
       setExhausted(false)
       setApprovals({})
+    setCodeOut(null)
+    setCodeOk(false)
       setError('')
       setShowHistory(false)
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -339,6 +364,28 @@ export default function App() {
           <p>{d.if_it_fails}</p>
         </Card>
       )}
+      {d && result?.analysis?.domain === 'coding' && (
+        <Card title="5. Code Sandbox (fix chalakar verify karo)">
+          <p className="muted">Fix kiya hua code yahan paste karo. Ye ek band Docker container mein chalega: internet nahi, 128 MB memory, 15 second limit.</p>
+          <textarea value={code} onChange={(e) => { setCode(e.target.value); setCodeOk(false) }} rows={6} placeholder="print('hello')" style={{ fontFamily: 'monospace' }} />
+          <label style={{ display: 'block', marginTop: 8 }}>
+            <input type="checkbox" checked={codeOk} onChange={(e) => setCodeOk(e.target.checked)} /> Maine code padh liya hai, isse sandbox mein chalane ki permission deta hoon
+          </label>
+          <button onClick={runSandbox} disabled={running || !code.trim() || !codeOk}>
+            {running ? 'Chal raha hai...' : 'Run in sandbox'}
+          </button>
+          {codeOut && (
+            <div style={{ marginTop: 14 }}>
+              <span className="badge" style={{ background: codeOut.exit_code === 0 ? '#166534' : '#991b1b', fontSize: 14, padding: '4px 12px' }}>
+                {codeOut.timed_out ? 'Timeout' : codeOut.exit_code === 0 ? 'Passed (exit 0)' : 'Failed (exit ' + codeOut.exit_code + ')'}
+              </span>
+              {codeOut.stdout && <pre className="item" style={{ whiteSpace: 'pre-wrap' }}>{codeOut.stdout}</pre>}
+              {codeOut.stderr && <pre className="item" style={{ whiteSpace: 'pre-wrap', color: '#ffb4b4' }}>{codeOut.stderr}</pre>}
+            </div>
+          )}
+        </Card>
+      )}
+
       {d && result?.measurement && !result.measurement.error && (
         <Card title="5. Verification (fix ke baad)">
           <p className="muted">Plan ke steps lagane ke baad ye button dabao. AI dobara website measure karke compare karega.</p>

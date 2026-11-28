@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from pipeline import run_pipeline
 from tools import probe
+from sandbox import run_python
 from db import save_history, list_history, get_history
 
 app = FastAPI(title="AI Problem Solver")
@@ -119,3 +120,14 @@ def history_item(hid: int):
     if not item:
         raise HTTPException(status_code=404, detail="Not found")
     return item
+
+
+class RunRequest(BaseModel):
+    code: str
+
+
+@app.post("/run")
+def run_code(req: RunRequest):
+    if len(req.code) > 20000:
+        raise HTTPException(status_code=400, detail="Code bahut lamba hai (max 20000 characters)")
+    return run_python(req.code)
