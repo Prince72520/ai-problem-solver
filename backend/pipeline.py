@@ -18,10 +18,34 @@ MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 LANG_RULE = "Reply in the same language/style as the user's problem (Hinglish stays Hinglish). Keep JSON keys in English."
 
 
+
+FALLBACK_MODELS = ["gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]
+RETRY_CODES = ("503", "429", "500", "timed out", "Timeout")
+
+
+def create_with_retry(**kwargs):
+    first = kwargs.pop("model", MODEL)
+    models = [first] + [m for m in FALLBACK_MODELS if m != first]
+    last = None
+    for model in models:
+        for wait in (0, 10):
+            if wait:
+                print(f"[pipeline] {model} busy, {wait}s baad dobara try...", flush=True)
+                time.sleep(wait)
+            try:
+                return client.chat.completions.create(model=model, **kwargs)
+            except Exception as e:
+                last = e
+                if not any(code in str(e) for code in RETRY_CODES):
+                    break
+        print(f"[pipeline] {model} chala nahi, agla model try kar raha hoon...", flush=True)
+    raise last
+
+
 def ask_json(system: str, user: str) -> dict:
     last = None
     for attempt in range(2):
-        resp = client.chat.completions.create(
+        resp = create_with_retry(
             model=MODEL,
             messages=[
                 {"role": "system", "content": system + "\n" + LANG_RULE + "\nReturn ONLY valid JSON. No markdown, no commentary."},
@@ -119,3 +143,31 @@ def run_pipeline(problem: str, image: str | None = None) -> dict:
         info = stage("0/4 screenshot", describe_image, image, problem)
         problem = (problem + "\n\n[Screenshot se nikli jaankari]\n" + info).strip()
     return run_pipeline_text(problem)
+
+
+from tools import probe
+
+URL_RE = re.compile(
+    r"(https?://[^\s]+|www\.[^\s]+|\b[a-z0-9-]+\.(?:com|in|org|net|io|dev|app|co)\b[^\s]*)",
+    re.I,
+)
+
+
+def find_url(text: str):
+    m = URL_RE.search(text or "")
+    return m.group(0).rstrip(".,)") if m else None
+
+
+def run_pipeline(problem: str, image: str | None = None) -> dict:
+    measurement = None
+    url = find_url(problem)
+    if url:
+        measurement = stage("0/4 measure website", probe, url)
+    if image:
+        info = stage("0/4 screenshot", describe_image, image, problem)
+        problem = (problem + "\n\n[Screenshot se nikli jaankari]\n" + info).strip()
+    if measurement:
+        problem += "\n\n[Live measurement by AI tool]\n" + json.dumps(measurement)
+    result = run_pipeline_text(problem)
+    result["measurement"] = measurement
+    return result
