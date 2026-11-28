@@ -1,4 +1,5 @@
 ﻿import { useState } from 'react'
+import VoiceButton from './VoiceButton'
 
 const API = 'http://127.0.0.1:8000'
 
@@ -55,6 +56,7 @@ export default function App() {
         placeholder="Jaise: Meri website suddenly slow ho gayi hai..."
         rows={4}
       />
+      <VoiceButton onText={(t) => setText((prev) => (prev ? prev + ' ' : '') + t)} />
       <button onClick={solve} disabled={loading}>
         {loading ? 'AI soch raha hai... (20-40 sec)' : 'Solve karo'}
       </button>
@@ -122,3 +124,4 @@ export default function App() {
     </div>
   )
 }
+
