@@ -282,6 +282,18 @@ export default function App() {
         </Card>
       )}
 
+      {result?.sources?.length > 0 && (
+        <Card title="Web Sources (live search)">
+          <ul>
+            {result.sources.map((x, i) => (
+              <li key={i}>
+                <a href={x.url} target="_blank" rel="noreferrer" style={{ color: '#7cb3ff' }}>{x.title || x.url}</a>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {causes.length > 0 && (
         <Card title="2. Root Causes">
           {causes.map((c, i) => (

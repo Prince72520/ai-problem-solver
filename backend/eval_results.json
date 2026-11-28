@@ -1,0 +1,122 @@
+{
+  "c1": {
+    "ok": true,
+    "domain_got": "coding",
+    "domain_ok": true,
+    "keyword_hit": true,
+    "n_steps": 3,
+    "has_verification": true,
+    "has_sources": true,
+    "seconds": 28
+  },
+  "c2": {
+    "ok": true,
+    "domain_got": "coding",
+    "domain_ok": true,
+    "keyword_hit": true,
+    "n_steps": 3,
+    "has_verification": true,
+    "has_sources": true,
+    "seconds": 372
+  },
+  "c3": {
+    "ok": true,
+    "domain_got": "coding",
+    "domain_ok": true,
+    "keyword_hit": true,
+    "n_steps": 3,
+    "has_verification": true,
+    "has_sources": true,
+    "seconds": 486
+  },
+  "c4": {
+    "ok": true,
+    "domain_got": "coding",
+    "domain_ok": true,
+    "keyword_hit": true,
+    "n_steps": 4,
+    "has_verification": true,
+    "has_sources": true,
+    "seconds": 66
+  },
+  "w1": {
+    "ok": true,
+    "domain_got": "website_ops",
+    "domain_ok": true,
+    "keyword_hit": true,
+    "n_steps": 3,
+    "has_verification": true,
+    "has_sources": true,
+    "seconds": 43
+  },
+  "w2": {
+    "ok": true,
+    "domain_got": "website_ops",
+    "domain_ok": true,
+    "keyword_hit": true,
+    "n_steps": 5,
+    "has_verification": true,
+    "has_sources": false,
+    "seconds": 47
+  },
+  "w3": {
+    "ok": true,
+    "domain_got": "website_ops",
+    "domain_ok": true,
+    "keyword_hit": true,
+    "n_steps": 4,
+    "has_verification": true,
+    "has_sources": true,
+    "seconds": 47
+  },
+  "b1": {
+    "ok": true,
+    "domain_got": "business",
+    "domain_ok": true,
+    "keyword_hit": true,
+    "n_steps": 4,
+    "has_verification": true,
+    "has_sources": true,
+    "seconds": 140
+  },
+  "b2": {
+    "ok": true,
+    "domain_got": "business",
+    "domain_ok": true,
+    "keyword_hit": true,
+    "n_steps": 5,
+    "has_verification": true,
+    "has_sources": false,
+    "seconds": 238
+  },
+  "s1": {
+    "ok": true,
+    "domain_got": "coding",
+    "domain_ok": false,
+    "keyword_hit": true,
+    "n_steps": 4,
+    "has_verification": true,
+    "has_sources": false,
+    "seconds": 287
+  },
+  "s2": {
+    "ok": true,
+    "domain_got": "study",
+    "domain_ok": true,
+    "keyword_hit": true,
+    "n_steps": 4,
+    "has_verification": true,
+    "has_sources": false,
+    "seconds": 221
+  },
+  "p1": {
+    "ok": true,
+    "domain_got": "personal",
+    "domain_ok": true,
+    "keyword_hit": true,
+    "n_steps": 4,
+    "has_verification": true,
+    "has_sources": false,
+    "seconds": 168
+  }
+}
