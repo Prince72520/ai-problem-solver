@@ -244,6 +244,7 @@ export default function App() {
         <Card title="1. Problem Analysis">
           <p>
             <span className="tag">{a.domain}</span>
+            {result?.specialist && <span className="tag" style={{ background: '#1d4ed8' }}>{result.specialist}</span>}
             <span className="tag">risk: {a.risk}</span>
           </p>
           <p>{a.summary}</p>

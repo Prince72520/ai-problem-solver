@@ -110,12 +110,46 @@ def decide(problem: str, analysis: dict, rca: dict, sols: dict) -> dict:
     )
 
 
+SPECIALISTS = {
+    "coding": (
+        "Code Debugging Agent",
+        "Read the error or stack trace carefully. Prefer the smallest possible fix. Give exact commands or code. "
+        "Verification means re-running the failing command or tests.",
+    ),
+    "website_ops": (
+        "Website Ops Agent",
+        "Use any measured numbers (status, avg and max time, size). Think about TTFB, caching, server load, "
+        "database and third-party scripts. Prefer low-risk checks before changes.",
+    ),
+    "business": (
+        "Business Agent",
+        "State your assumptions clearly. Think about cost, benefit, risk and metrics. "
+        "Give options with trade-offs and a measurable success metric.",
+    ),
+    "study": (
+        "Learning Agent",
+        "Explain simply with an example. Give a short practice plan and what to learn first. Keep steps beginner friendly.",
+    ),
+    "personal": (
+        "Personal Agent",
+        "Give practical, low-effort steps as a checklist. Mention when to ask a professional.",
+    ),
+}
+
+
+def specialist_for(analysis: dict):
+    return SPECIALISTS.get((analysis or {}).get("domain"), ("General Agent", "Give practical, step by step advice."))
+
+
 def run_pipeline_text(problem: str) -> dict:
     analysis = stage("1/4 analyze", analyze, problem)
+    spec_name, spec_rules = specialist_for(analysis)
+    print(f"[pipeline] routed to: {spec_name}", flush=True)
+    problem = f"[You are the {spec_name}. {spec_rules}]\n\n" + problem
     rca = stage("2/4 root cause", find_root_cause, problem, analysis)
     sols = stage("3/4 solutions", generate_solutions, problem, analysis, rca)
     decision = stage("4/4 decision", decide, problem, analysis, rca, sols)
-    return {"analysis": analysis, "root_causes": rca, "solutions": sols, "decision": decision}
+    return {"analysis": analysis, "root_causes": rca, "solutions": sols, "decision": decision, "specialist": spec_name}
 
 
 
