@@ -31,3 +31,18 @@ def probe(url: str, runs: int = 3, timeout: int = 15) -> dict:
         result["max_seconds"] = max(times)
         result["size_kb"] = round(size / 1024, 1)
     return result
+
+
+def web_search(query: str, n: int = 4) -> list:
+    """Live web search (DuckDuckGo). Returns [] if anything fails."""
+    try:
+        from ddgs import DDGS
+        with DDGS() as d:
+            res = list(d.text(query, max_results=n))
+    except Exception as e:
+        print(f"[search] failed: {type(e).__name__}: {str(e)[:120]}", flush=True)
+        return []
+    return [
+        {"title": r.get("title", ""), "url": r.get("href", ""), "snippet": (r.get("body") or "")[:300]}
+        for r in res
+    ]
