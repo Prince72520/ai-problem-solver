@@ -3,6 +3,17 @@ import VoiceButton from './VoiceButton'
 
 const API = 'http://127.0.0.1:8000'
 
+const RISKY_WORDS = ['delete', 'drop', 'remove', 'kill', 'restart', 'reboot', 'purge', 'nameserver', 'dns', 'overwrite', 'format', 'truncate', 'production', 'uninstall', 'reset', 'revoke', 'mita', 'hata']
+const MEDIUM_WORDS = ['install', 'update', 'upgrade', 'change', 'modify', 'edit', 'enable', 'disable', 'configure', 'create', 'deploy', 'migrate', 'index', 'badal', 'add ', 'set ']
+const RISK_COLOR = { safe: '#166534', medium: '#92400e', risky: '#991b1b' }
+
+function stepRisk(text) {
+  const t = String(text).toLowerCase()
+  if (RISKY_WORDS.some((w) => t.includes(w))) return 'risky'
+  if (MEDIUM_WORDS.some((w) => t.includes(w))) return 'medium'
+  return 'safe'
+}
+
 const VERDICT = {
   verified: ['Verified: fix kaam kiya', '#166534'],
   partial: ['Thoda sudhar hua', '#92400e'],
@@ -32,6 +43,7 @@ export default function App() {
   const [failed, setFailed] = useState([])
   const [retrying, setRetrying] = useState(false)
   const [exhausted, setExhausted] = useState(false)
+  const [approvals, setApprovals] = useState({})
 
   function pick(file) {
     if (!file) return
@@ -104,6 +116,7 @@ export default function App() {
     setOverride(null)
     setFailed([])
     setExhausted(false)
+    setApprovals({})
     try {
       const res = await fetch(`${API}/solve`, {
         method: 'POST',
@@ -132,6 +145,8 @@ export default function App() {
   const vScore = verify ? ({ verified: 1, partial: 0.5, not_improved: 0, failed: 0 }[verify.verdict] ?? 0.2) : 0.2
   const conf = Math.max(0, Math.round((0.3 * topProb + 0.2 * (hasM ? 1 : 0) + 0.5 * vScore - 0.05 * failed.length) * 100))
   const confLabel = conf >= 70 ? ['Zyada bharosa', '#166534'] : conf >= 40 ? ['Madhyam bharosa', '#92400e'] : ['Kam bharosa', '#991b1b']
+
+  const pending = (d?.steps || []).filter((st, i) => stepRisk(st) !== 'safe' && !approvals[d.best_solution_id + '-' + i]).length
 
   return (
     <div className="page">
@@ -241,7 +256,28 @@ export default function App() {
           {best && <h3>{best.title}</h3>}
           <p>{d.reasoning}</p>
           <h3>Steps</h3>
-          <ol>{d.steps?.map((s, i) => <li key={i}>{s}</li>)}</ol>
+          <div>
+            {d.steps?.map((st, i) => {
+              const risk = stepRisk(st)
+              const key = d.best_solution_id + '-' + i
+              const status = risk === 'safe' ? 'approved' : approvals[key]
+              return (
+                <div className="item" key={key}>
+                  <span className="tag" style={{ background: RISK_COLOR[risk] }}>{risk}</span>
+                  {i + 1}. {st}
+                  {risk !== 'safe' && !status && (
+                    <div style={{ marginTop: 8 }}>
+                      <button onClick={() => setApprovals({ ...approvals, [key]: 'approved' })}>Approve</button>
+                      <button style={{ marginLeft: 8, background: '#475569' }} onClick={() => setApprovals({ ...approvals, [key]: 'rejected' })}>Reject</button>
+                    </div>
+                  )}
+                  {risk !== 'safe' && status && (
+                    <p className="muted">{status === 'approved' ? 'Approved: ye step lagaya jayega' : 'Rejected: ye step skip hoga'}</p>
+                  )}
+                </div>
+              )
+            })}
+          </div>
           <h3>Verify kaise karein</h3>
           <ul>{d.verification?.map((s, i) => <li key={i}>{s}</li>)}</ul>
           <h3>Agar fail ho jaye</h3>
@@ -251,7 +287,8 @@ export default function App() {
       {d && result?.measurement && !result.measurement.error && (
         <Card title="5. Verification (fix ke baad)">
           <p className="muted">Plan ke steps lagane ke baad ye button dabao. AI dobara website measure karke compare karega.</p>
-          <button onClick={runVerify} disabled={verifying}>
+          {pending > 0 && <p className="error">Pehle {pending} step(s) ko Approve ya Reject karo, phir Verify chalega.</p>}
+          <button onClick={runVerify} disabled={verifying || pending > 0}>
             {verifying ? 'Measure ho raha hai...' : 'Verify karo'}
           </button>
           {verify && (
