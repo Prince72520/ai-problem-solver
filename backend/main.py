@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from pipeline import run_pipeline
 from tools import probe
+from db import save_history, list_history, get_history
 
 app = FastAPI(title="AI Problem Solver")
 
@@ -28,7 +29,9 @@ def health():
 @app.post("/solve")
 def solve(problem: Problem):
     try:
-        return run_pipeline(problem.text, problem.image)
+        result = run_pipeline(problem.text, problem.image)
+        result["id"] = save_history(problem.text, result)
+        return result
     except Exception as e:
         print(f"[ERROR] {type(e).__name__}: {str(e)[:500]}", flush=True)
         raise HTTPException(status_code=502, detail=f"Pipeline failed: {e}")
@@ -99,3 +102,20 @@ def next_solution(req: NextRequest):
     except Exception as e:
         print(f"[ERROR] {type(e).__name__}: {str(e)[:500]}", flush=True)
         raise HTTPException(status_code=502, detail=f"Self-correction failed: {e}")
+
+
+@app.get("/history")
+def history():
+    try:
+        return list_history()
+    except Exception as e:
+        print(f"[DB] list failed: {e}", flush=True)
+        raise HTTPException(status_code=500, detail=f"History unavailable: {e}")
+
+
+@app.get("/history/{hid}")
+def history_item(hid: int):
+    item = get_history(hid)
+    if not item:
+        raise HTTPException(status_code=404, detail="Not found")
+    return item
