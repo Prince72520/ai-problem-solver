@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from pipeline import run_pipeline
+from tools import probe
 
 app = FastAPI(title="AI Problem Solver")
 
@@ -32,3 +33,28 @@ def solve(problem: Problem):
         print(f"[ERROR] {type(e).__name__}: {str(e)[:500]}", flush=True)
         raise HTTPException(status_code=502, detail=f"Pipeline failed: {e}")
 
+
+
+class VerifyRequest(BaseModel):
+    url: str
+    before: dict | None = None
+
+
+@app.post("/verify")
+def verify(req: VerifyRequest):
+    after = probe(req.url)
+    before = req.before or {}
+    verdict = "unverified"
+    improvement = None
+    b, a = before.get("avg_seconds"), after.get("avg_seconds")
+    if after.get("error") or (after.get("status") or 0) >= 400:
+        verdict = "failed"
+    elif b and a:
+        improvement = round((b - a) / b * 100)
+        if improvement >= 30:
+            verdict = "verified"
+        elif improvement >= 10:
+            verdict = "partial"
+        else:
+            verdict = "not_improved"
+    return {"before": before, "after": after, "improvement_pct": improvement, "verdict": verdict}

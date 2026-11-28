@@ -3,6 +3,14 @@ import VoiceButton from './VoiceButton'
 
 const API = 'http://127.0.0.1:8000'
 
+const VERDICT = {
+  verified: ['Verified: fix kaam kiya', '#166534'],
+  partial: ['Thoda sudhar hua', '#92400e'],
+  not_improved: ['Sudhar nahi dikha', '#991b1b'],
+  failed: ['Site abhi error de rahi hai', '#991b1b'],
+  unverified: ['Verify nahi ho paya', '#475569'],
+}
+
 function Card({ title, children }) {
   return (
     <section className="card">
@@ -18,6 +26,8 @@ export default function App() {
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
   const [image, setImage] = useState('')
+  const [verify, setVerify] = useState(null)
+  const [verifying, setVerifying] = useState(false)
 
   function pick(file) {
     if (!file) return
@@ -30,11 +40,30 @@ export default function App() {
     r.readAsDataURL(file)
   }
 
+  async function runVerify() {
+    if (!result?.measurement) return
+    setVerifying(true)
+    setVerify(null)
+    try {
+      const res = await fetch(`${API}/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: result.measurement.url, before: result.measurement }),
+      })
+      setVerify(await res.json())
+    } catch (e) {
+      setError(String(e.message || e))
+    } finally {
+      setVerifying(false)
+    }
+  }
+
   async function solve() {
     if (!text.trim() && !image) return
     setLoading(true)
     setError('')
     setResult(null)
+    setVerify(null)
     try {
       const res = await fetch(`${API}/solve`, {
         method: 'POST',
@@ -152,6 +181,34 @@ export default function App() {
           <ul>{d.verification?.map((s, i) => <li key={i}>{s}</li>)}</ul>
           <h3>Agar fail ho jaye</h3>
           <p>{d.if_it_fails}</p>
+        </Card>
+      )}
+      {d && result?.measurement && !result.measurement.error && (
+        <Card title="5. Verification (fix ke baad)">
+          <p className="muted">Plan ke steps lagane ke baad ye button dabao. AI dobara website measure karke compare karega.</p>
+          <button onClick={runVerify} disabled={verifying}>
+            {verifying ? 'Measure ho raha hai...' : 'Verify karo'}
+          </button>
+          {verify && (
+            <div style={{ marginTop: 14 }}>
+              <span className="badge" style={{ background: VERDICT[verify.verdict]?.[1], fontSize: 14, padding: '4px 12px' }}>
+                {VERDICT[verify.verdict]?.[0]}
+              </span>
+              <div className="grid" style={{ marginTop: 12 }}>
+                <div className="item">
+                  <strong>Before</strong>
+                  <p>avg {verify.before?.avg_seconds}s | max {verify.before?.max_seconds}s</p>
+                </div>
+                <div className="item">
+                  <strong>After</strong>
+                  <p>avg {verify.after?.avg_seconds}s | max {verify.after?.max_seconds}s</p>
+                  {verify.improvement_pct !== null && (
+                    <p className="muted">Badlav: {verify.improvement_pct}% {verify.improvement_pct >= 0 ? 'tez' : 'dheema'}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </Card>
       )}
     </div>
