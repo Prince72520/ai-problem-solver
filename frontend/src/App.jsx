@@ -375,7 +375,7 @@ export default function App() {
           <ul>
             {result.sources.map((x, i) => (
               <li key={i}>
-                <a href={x.url} target="_blank" rel="noreferrer" style={{ color: '#7cb3ff' }}>{x.title || x.url}</a>
+                <a href={x.url} target="_blank" rel="noreferrer" style={{ color: '#7cb3ff' }}>{(x.title || x.url).slice(0, 80)}</a>
               </li>
             ))}
           </ul>
@@ -530,5 +530,6 @@ export default function App() {
     </div>
   )
 }
+
 
 

@@ -1,4 +1,8 @@
-# AI Real-Time Problem Solver
+﻿# AI Real-Time Problem Solver
+
+![Dashboard 1](docs/dashboard-1.png)
+
+![Dashboard 2](docs/dashboard-2.png)
 
 Ek AI system jo problem (text, voice ya screenshot) lekar root cause dhundhta hai, solutions compare karta hai, plan banata hai, aur fix ke baad **khud measure karke verify** karta hai.
 
