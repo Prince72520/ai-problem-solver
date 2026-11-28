@@ -28,6 +28,10 @@ export default function App() {
   const [image, setImage] = useState('')
   const [verify, setVerify] = useState(null)
   const [verifying, setVerifying] = useState(false)
+  const [override, setOverride] = useState(null)
+  const [failed, setFailed] = useState([])
+  const [retrying, setRetrying] = useState(false)
+  const [exhausted, setExhausted] = useState(false)
 
   function pick(file) {
     if (!file) return
@@ -38,6 +42,39 @@ export default function App() {
     const r = new FileReader()
     r.onload = () => setImage(r.result)
     r.readAsDataURL(file)
+  }
+
+  async function nextSolution() {
+    const failedIds = [...failed, d?.best_solution_id]
+    setRetrying(true)
+    setError('')
+    try {
+      const res = await fetch(`${API}/next_solution`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          problem: text,
+          analysis: result.analysis,
+          root_causes: result.root_causes,
+          solutions: result.solutions,
+          failed_ids: failedIds,
+          verification: verify,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.detail || 'Request failed')
+      setFailed(failedIds)
+      if (data.exhausted) {
+        setExhausted(true)
+      } else {
+        setOverride(data.decision)
+        setVerify(null)
+      }
+    } catch (e) {
+      setError(String(e.message || e))
+    } finally {
+      setRetrying(false)
+    }
   }
 
   async function runVerify() {
@@ -64,6 +101,9 @@ export default function App() {
     setError('')
     setResult(null)
     setVerify(null)
+    setOverride(null)
+    setFailed([])
+    setExhausted(false)
     try {
       const res = await fetch(`${API}/solve`, {
         method: 'POST',
@@ -84,7 +124,7 @@ export default function App() {
   const a = result?.analysis
   const causes = result?.root_causes?.hypotheses || []
   const sols = result?.solutions?.solutions || []
-  const d = result?.decision
+  const d = override || result?.decision
   const best = sols.find((s) => s.id === d?.best_solution_id)
 
   return (
@@ -208,6 +248,18 @@ export default function App() {
                 </div>
               </div>
             </div>
+          )}
+          {verify && ['not_improved', 'failed', 'partial'].includes(verify.verdict) && (
+            exhausted ? (
+              <p className="error">Saare solutions try ho chuke hain. Is problem ke liye expert ya aur jaankari chahiye.</p>
+            ) : (
+              <div style={{ marginTop: 14 }}>
+                <p className="muted">Fix kaam nahi kiya? AI agla best solution chunega.</p>
+                <button onClick={nextSolution} disabled={retrying}>
+                  {retrying ? 'AI naya plan bana raha hai...' : 'Agla solution try karo (attempt ' + (failed.length + 2) + ')'}
+                </button>
+              </div>
+            )
           )}
         </Card>
       )}
