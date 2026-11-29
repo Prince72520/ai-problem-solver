@@ -2,7 +2,17 @@
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from pipeline import run_pipeline
+import os
+
+from pipeline import run_pipeline as _classic_pipeline
+
+
+def run_pipeline(problem, image=None):
+    if os.getenv("USE_LANGGRAPH") == "1":
+        from graph import run_graph
+        return run_graph(problem, image)
+    return _classic_pipeline(problem, image)
+
 from tools import probe
 from sandbox import run_python
 from db import save_history, list_history, get_history
