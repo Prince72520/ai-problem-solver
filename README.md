@@ -97,3 +97,7 @@ npm run dev                 # http://localhost:5173
 ## Aage ka kaam
 
 LangGraph migration (real multi-agent), real execution tools (approval gate ke peeche), business/study problems ke liye verification, aur zyada test problems.
+## Workflow
+
+LangGraph se bana hai: har stage ek node, aur domain ke hisaab se conditional routing. Diagram: [docs/graph.md](docs/graph.md). Switch: environment variable USE_LANGGRAPH=1 (nahi to purana pipeline chalta hai).
+
