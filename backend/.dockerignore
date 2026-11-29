@@ -1,0 +1,6 @@
+.venv
+__pycache__
+.env
+_dev_scripts
+eval_results.json
+EVAL_RESULTS.md

@@ -16,12 +16,13 @@ Ek AI system jo problem (text, voice ya screenshot) lekar root cause dhundhta ha
 6. Fix ke baad **Verify**: website ko dobara measure karke Before vs After dikhata hai
 7. Fix fail ho to **agla solution** chunta hai (self-correction), pehle fail hue ko dobara nahi
 8. **Confidence score** sabut se nikalta hai, sirf model ke bharose par nahi
+9. **Live progress**: har stage ka status aur result turant screen par aata hai
 
 ## Architecture
 
 ```
 React dashboard (Vite)
-   |  REST
+   |  REST + SSE (live streaming)
 FastAPI backend
    |-- Pipeline: Analyze -> Root Cause -> Solutions -> Decision
    |      (specialist prompt per domain, JSON outputs, retry + fallback models)
@@ -33,7 +34,20 @@ Gemini API (OpenAI-compatible endpoint)
 
 ## Tech stack
 
-Python, FastAPI, React (Vite), PostgreSQL, Docker, Gemini API, DuckDuckGo search, browser Web Speech API.
+Python, FastAPI, React (Vite), PostgreSQL, Docker / Docker Compose, Gemini API, DuckDuckGo search, browser Web Speech API.
+
+## Quick start (Docker Compose)
+
+Sirf Docker Desktop chahiye.
+
+```
+copy backend\.env.example backend\.env     # .env mein apni Gemini key daalo
+docker compose up --build
+```
+
+Phir http://localhost:5173 kholo. Backend http://localhost:8000 par chalta hai.
+
+Note: code sandbox ke liye backend container ko host ka Docker socket mount kiya gaya hai. Ye development ke liye theek hai, production mein isse alag sandbox service ke peeche rakhna chahiye.
 
 ## Safety
 
@@ -59,13 +73,14 @@ Python, FastAPI, React (Vite), PostgreSQL, Docker, Gemini API, DuckDuckGo search
 - Avg time (179 s) free tier ki retry/wait ki wajah se zyada hai.
 - Risk tags keyword-based hain, AI classification nahi.
 - Specialist agents abhi ek hi model ke alag prompts hain.
+- Sandbox mein internet band hai, isliye `pip install` jaise environment fixes verify nahi ho sakte.
 
-## Run karna
+## Manual run (bina Compose ke)
 
 Zaroori: Docker Desktop, Python 3.12+, Node 20+, Gemini API key.
 
 ```
-docker compose up -d
+docker compose up -d db redis
 
 cd backend
 python -m venv .venv
@@ -81,4 +96,4 @@ npm run dev                 # http://localhost:5173
 
 ## Aage ka kaam
 
-Live streaming progress, LangGraph migration, real execution tools (approval gate ke peeche), zyada test problems aur asli verification metrics.
+LangGraph migration (real multi-agent), real execution tools (approval gate ke peeche), business/study problems ke liye verification, aur zyada test problems.
