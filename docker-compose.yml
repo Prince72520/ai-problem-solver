@@ -30,6 +30,8 @@ services:
 
   frontend:
     build: ./frontend
+    environment:
+      API_TARGET: http://backend:8000
     ports:
       - "5173:5173"
     depends_on:
@@ -37,4 +39,5 @@ services:
 
 volumes:
   pgdata:
+
 

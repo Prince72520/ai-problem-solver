@@ -1,7 +1,20 @@
 ﻿import { useState } from 'react'
 import VoiceButton from './VoiceButton'
 
-const API = 'http://127.0.0.1:8000'
+const API = '/api'
+
+const _fetch = window.fetch.bind(window)
+window.fetch = async (url, opts = {}) => {
+  if (String(url).startsWith(API)) {
+    const code = localStorage.getItem('ac') || window.prompt('Access code daalo:') || ''
+    localStorage.setItem('ac', code)
+    opts = { ...opts, headers: { ...(opts.headers || {}), 'x-access-code': code } }
+    const res = await _fetch(url, opts)
+    if (res.status === 401) localStorage.removeItem('ac')
+    return res
+  }
+  return _fetch(url, opts)
+}
 
 const RISKY_WORDS = ['delete', 'drop', 'remove', 'kill', 'restart', 'reboot', 'purge', 'nameserver', 'dns', 'overwrite', 'format', 'truncate', 'production', 'uninstall', 'reset', 'revoke', 'mita', 'hata']
 const MEDIUM_WORDS = ['install', 'update', 'upgrade', 'change', 'modify', 'edit', 'enable', 'disable', 'configure', 'create', 'deploy', 'migrate', 'index', 'badal', 'add ', 'set ']
